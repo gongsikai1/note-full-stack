@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "Node16",
+    "outDir": "dist",
+    "skipLibCheck": true
+  },
+  "include": ["index.ts"]
+}
