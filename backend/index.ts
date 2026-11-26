@@ -17,6 +17,7 @@ const pool = createPool({
   socketPath: process.env.DB_SOCKET_PATH,
   database: process.env.DB_NAME || 'notes',
   charset: 'utf8mb4',
+  connectTimeout: 5000,
 });
 
 const mysqlQuery = async (sql: string, ...params: string[]) => {
@@ -31,128 +32,95 @@ const resInfo = {
 }
 
 // Preserve the URL-encoded storage format used by the original app.
-const encodeValue = (data: unknown) => encodeURIComponent(String(data ?? ''));
+const wellFormed = (value: string) => value.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '\uFFFD');
+const encodeValue = (data: unknown) => encodeURIComponent(wellFormed(String(data ?? '')));
 
-router.get('/api/health', (ctx) => {
+type NoteFields = { content: string; title: string | null; tags: string | null };
+const failure = (msg: string) => ({ status: -1, data: [], msg });
+
+function noteFields(body: Record<string, unknown>): NoteFields | string {
+  if (typeof body.content !== 'string' || !body.content.trim() || body.content.length > 50_000) return '正文须为 1–50000 字符';
+  if (body.title != null && (typeof body.title !== 'string' || !body.title.trim() || body.title.trim().length > 72)) return '标题须为 1–72 字符';
+  if (body.tags != null && (!Array.isArray(body.tags) || body.tags.length > 8 || !body.tags.every(t => typeof t === 'string' && t.trim().length > 0 && t.trim().length <= 18))) return '最多 8 个标签，每个不超过 18 字符';
+  // Keep the original content format so legacy notes and clients continue working.
+  const content = encodeValue(body.content);
+  return { content, title: typeof body.title === 'string' ? wellFormed(body.title.trim()) : null,
+    tags: Array.isArray(body.tags) ? JSON.stringify([...new Set(body.tags.map(t => wellFormed(t.trim())))]) : null };
+}
+
+async function noteOwner(ctx: import('koa').Context, target: unknown) {
+  const token = ctx.get('token');
+  const session = token && (await mysqlQuery(
+    'select login.user_uuid, user.role from login join user on user.uuid = login.user_uuid where login.uuid = ? and user.is_delete = 0 limit 1',
+    token,
+  )).data[0];
+  if (!session) { ctx.status = 401; ctx.body = failure('用户未登录'); return null; }
+  // Existing administrator clients may explicitly select an owner; a normal account cannot.
+  return session.role === 1 && typeof target === 'string' && target ? target : String(session.user_uuid);
+}
+
+router.get('/api/health', async (ctx) => {
+  await pool.query('select title, tags, starred from note limit 0');
   ctx.body = { status: 0, data: { ready: true } };
 });
 
 router.get('/api/note/list', async (ctx) => {
-  const login_uuid = ctx.request.headers.token;
-  const { user_uuid: user_uuid_from_params } = ctx.request.query;
-  if (!login_uuid) {
-    ctx.body = resInfo.userNotLogin();
-    return;
-  }
-
-  const loginResult = await mysqlQuery(`select login.user_uuid from login join user on user.uuid = login.user_uuid where login.uuid = ? and user.is_delete = 0 limit 1;`, encodeValue(login_uuid));
-  const user_uuid = loginResult.data[0]?.user_uuid;
-  if (!user_uuid) {
-    ctx.body = resInfo.userNotLogin();
-    return;
-  }
-  const loginResultRole = await mysqlQuery(`select role from user where uuid = ? and is_delete = 0;`, encodeValue(user_uuid));
-  const role = loginResultRole.data[0]?.role;
-  if (role === 1) {
-    const result = await mysqlQuery(`select * from note where user_uuid = ? and is_delete = 0 order by id desc`, encodeValue(user_uuid_from_params));
-    ctx.body = JSON.stringify(result, null, 2);
-    return;
-  }
-  const result = await mysqlQuery(`select * from note where user_uuid = ? and is_delete = 0 order by id desc`, encodeValue(user_uuid));
-  ctx.body = JSON.stringify(result, null, 2);
+  const owner = await noteOwner(ctx, ctx.query.user_uuid);
+  if (owner) ctx.body = await mysqlQuery('select * from note where user_uuid = ? and is_delete = 0 order by update_time desc, id desc', owner);
 });
 
 router.post('/api/note/add', async (ctx) => {
+  const body = ctx.request.body ?? {};
+  const owner = await noteOwner(ctx, body.user_uuid);
+  if (!owner) return;
+  const fields = noteFields(body);
+  if (typeof fields === 'string') { ctx.status = 400; ctx.body = failure(fields); return; }
   const uuid = uuidv4();
-  const login_uuid = ctx.request.headers.token;
-  const { user_uuid: user_uuid_from_body } = ctx.request.body;
-  if (!login_uuid) {
-    ctx.body = resInfo.userNotLogin();
-    return;
-  }
-  const { content } = ctx.request.body;
-  if (!content) {
-    ctx.body = resInfo.ziduanCannotEmpty('content');
-    return;
-  }
+  await pool.execute('insert into note (uuid, user_uuid, content, title, tags) values (?, ?, ?, ?, ?)',
+    [uuid, owner, fields.content, fields.title ?? '', fields.tags]);
+  ctx.body = { status: 0, data: { uuid } };
+});
 
-  const loginResult = await mysqlQuery(`select login.user_uuid from login join user on user.uuid = login.user_uuid where login.uuid = ? and user.is_delete = 0 limit 1;`, encodeValue(login_uuid));
-  const user_uuid = loginResult.data[0]?.user_uuid;
-  if (!user_uuid) {
-    ctx.body = resInfo.userNotLogin();
-    return;
-  }
-  const loginResultRole = await mysqlQuery(`select role from user where uuid = ? and is_delete = 0;`, encodeValue(user_uuid));
-  const role = loginResultRole.data[0]?.role;
-  if (role === 1) {
-    const result = await mysqlQuery(`insert into note ( uuid, user_uuid, content ) values ( ?, ?, ? );`, encodeValue(uuid), encodeValue(user_uuid_from_body), encodeValue(content));
-    ctx.body = JSON.stringify(result, null, 2);
-    return;
-  }
-  const result = await mysqlQuery(`insert into note ( uuid, user_uuid, content ) values ( ?, ?, ? );`, encodeValue(uuid), encodeValue(user_uuid), encodeValue(content));
-  ctx.body = JSON.stringify(result, null, 2);
+function noteId(ctx: import('koa').Context) {
+  const uuid = ctx.request.body?.uuid;
+  if (typeof uuid === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(uuid)) return uuid;
+  ctx.status = 400; ctx.body = failure('笔记编号无效'); return null;
+}
+
+async function updateNote(ctx: import('koa').Context, sql: string, params: (string | number | null)[], owner: string, uuid: string) {
+  const [result] = await pool.execute<import('mysql2').ResultSetHeader>(sql, [...params, owner, uuid]);
+  if (!result.affectedRows) { ctx.status = 404; ctx.body = failure('找不到这条笔记'); return; }
+  ctx.body = { status: 0, data: { uuid } };
+}
+
+router.post('/api/note/modify', async (ctx) => {
+  const body = ctx.request.body ?? {};
+  const owner = await noteOwner(ctx, body.user_uuid);
+  if (!owner) return;
+  const uuid = noteId(ctx);
+  if (!uuid) return;
+  const fields = noteFields(body);
+  if (typeof fields === 'string') { ctx.status = 400; ctx.body = failure(fields); return; }
+  await updateNote(ctx, 'update note set content = ?, title = coalesce(?, title), tags = coalesce(?, tags), update_time = current_timestamp where user_uuid = ? and uuid = ? and is_delete = 0',
+    [fields.content, fields.title, fields.tags], owner, uuid);
+});
+
+router.post('/api/note/star', async (ctx) => {
+  const body = ctx.request.body ?? {};
+  const owner = await noteOwner(ctx, body.user_uuid);
+  if (!owner) return;
+  const uuid = noteId(ctx);
+  if (!uuid) return;
+  if (typeof body.starred !== 'boolean') { ctx.status = 400; ctx.body = failure('星标参数无效'); return; }
+  await updateNote(ctx, 'update note set starred = ? where user_uuid = ? and uuid = ? and is_delete = 0', [Number(body.starred)], owner, uuid);
 });
 
 router.post('/api/note/del', async (ctx) => {
-  const login_uuid = ctx.request.headers.token;
-  const { user_uuid: user_uuid_from_body } = ctx.request.body;
-  if (!login_uuid) {
-    ctx.body = resInfo.userNotLogin();
-    return;
-  }
-  const { uuid: noteUuid } = ctx.request.body;
-  if (!noteUuid) {
-    ctx.body = resInfo.ziduanCannotEmpty('uuid');
-    return;
-  }
-  const loginResult = await mysqlQuery(`select login.user_uuid from login join user on user.uuid = login.user_uuid where login.uuid = ? and user.is_delete = 0 limit 1;`, encodeValue(login_uuid));
-  const user_uuid = loginResult.data[0]?.user_uuid;
-  if (!user_uuid) {
-    ctx.body = resInfo.userNotLogin();
-    return;
-  }
-  const loginResultRole = await mysqlQuery(`select role from user where uuid = ? and is_delete = 0;`, encodeValue(user_uuid));
-  const role = loginResultRole.data[0]?.role;
-  if (role === 1) {
-    const result = await mysqlQuery(`update note set is_delete = 1 where user_uuid = ? and  uuid = ?;`, encodeValue(user_uuid_from_body), encodeValue(noteUuid));
-    ctx.body = JSON.stringify(result, null, 2);
-    return;
-  }
-  const result = await mysqlQuery(`update note set is_delete = 1 where user_uuid = ? and  uuid = ?;`, encodeValue(user_uuid), encodeValue(noteUuid));
-  ctx.body = JSON.stringify(result, null, 2);
-});
-
-router.post('/api/note/modify', async (ctx) => {
-  const login_uuid = ctx.request.headers.token;
-  const { user_uuid: user_uuid_from_body } = ctx.request.body;
-  if (!login_uuid) {
-    ctx.body = resInfo.userNotLogin();
-    return;
-  }
-  const { uuid: noteUuid, content } = ctx.request.body;
-  if (!noteUuid) {
-    ctx.body = resInfo.ziduanCannotEmpty('uuid');
-    return;
-  }
-  if (!content) {
-    ctx.body = resInfo.ziduanCannotEmpty('content');
-    return;
-  }
-  const loginResult = await mysqlQuery(`select login.user_uuid from login join user on user.uuid = login.user_uuid where login.uuid = ? and user.is_delete = 0 limit 1;`, encodeValue(login_uuid));
-  const user_uuid = loginResult.data[0]?.user_uuid;
-  if (!user_uuid) {
-    ctx.body = resInfo.userNotLogin();
-    return;
-  }
-  const loginResultRole = await mysqlQuery(`select role from user where uuid = ? and is_delete = 0;`, encodeValue(user_uuid));
-  const role = loginResultRole.data[0]?.role;
-  if (role === 1) {
-    const result = await mysqlQuery(`update note set content = ? where user_uuid = ? and uuid = ?;`, encodeValue(content), encodeValue(user_uuid_from_body), encodeValue(noteUuid));
-    ctx.body = JSON.stringify(result, null, 2);
-    return;
-  }
-  const result = await mysqlQuery(`update note set content = ? where user_uuid = ? and uuid = ?;`, encodeValue(content), encodeValue(user_uuid), encodeValue(noteUuid));
-  ctx.body = JSON.stringify(result, null, 2);
+  const owner = await noteOwner(ctx, ctx.request.body?.user_uuid);
+  if (!owner) return;
+  const uuid = noteId(ctx);
+  if (!uuid) return;
+  await updateNote(ctx, 'update note set is_delete = 1 where user_uuid = ? and uuid = ? and is_delete = 0', [], owner, uuid);
 });
 
 router.post('/api/user/add', async (ctx) => {

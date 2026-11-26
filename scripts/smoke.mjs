@@ -24,16 +24,37 @@ const pass = createHash('md5').update(randomUUID()).digest('hex')
 await request('/user/add', { name, pass })
 const { token } = await request('/user/login', { name, pass })
 assert.equal((await request('/user/name', undefined, token)).name, name)
-const content = '# 测试 | Note’s \n第二行'
-await request('/note/add', { content }, token)
+const content = '# 测试 | Note’s \n' + '中🙂'.repeat(4300)
+const title = '验收：Markdown 长文'
+const tags = ['项目', '验收']
+const { uuid } = await request('/note/add', { title, content, tags }, token)
 const [note] = await request('/note/list', undefined, token)
+assert.equal(note.uuid, uuid)
 assert.equal(decodeURIComponent(note.content), content)
+assert.equal(note.title, title)
+assert.deepEqual(note.tags, tags)
+await request('/note/star', { uuid, starred: true }, token)
 const changed = `${content} 已编辑`
-await request('/note/modify', { uuid: note.uuid, content: changed }, token)
-assert.equal(decodeURIComponent((await request('/note/list', undefined, token))[0].content), changed)
-await request('/note/del', { uuid: note.uuid }, token)
+// A legacy client can update the content without dropping the new metadata.
+await request('/note/modify', { uuid, content: changed }, token)
+const [updated] = await request('/note/list', undefined, token)
+assert.equal(decodeURIComponent(updated.content), changed)
+assert.equal(updated.title, title)
+assert.deepEqual(updated.tags, tags)
+assert.equal(updated.starred, 1)
+const other = `${name}-other`
+await request('/user/add', { name: other, pass })
+const { token: otherToken } = await request('/user/login', { name: other, pass })
+assert.deepEqual(await request('/note/list', undefined, otherToken), [])
+const foreignWrite = await fetch(`${base}/api/note/star`, {
+  method: 'POST', headers: { 'content-type': 'application/json', token: otherToken },
+  body: JSON.stringify({ uuid, starred: false }),
+})
+assert.equal(foreignWrite.status, 404)
+assert.equal((await request('/note/list', undefined, token))[0].starred, 1)
+await request('/note/del', { uuid }, token)
 assert.deepEqual(await request('/note/list', undefined, token), [])
 const missing = await fetch(`${base}/api/does-not-exist`, { headers: { accept: 'text/html' } })
 assert.equal(missing.status, 404)
 assert.equal((await missing.json()).status, -1)
-console.log('API smoke test passed: registration, login, note CRUD and API 404')
+console.log('API smoke test passed: registration, login, long content, metadata, CRUD, ownership and API 404')

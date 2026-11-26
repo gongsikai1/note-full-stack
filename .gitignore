@@ -10,3 +10,5 @@ cert/
 *.log
 .DS_Store
 *.tsbuildinfo
+
+.local/

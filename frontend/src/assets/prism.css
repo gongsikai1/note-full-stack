@@ -1,0 +1,24 @@
+:root[data-theme=prism]{--bg:#eae8fa;--surface:#fbfaff;--text:#272041;--accent:#553c99;--line:#d8cfee;--soft:#ece4fa}
+.app-brand{cursor:pointer}
+.connection{color:var(--muted);font-size:12px;padding:6px 8px;white-space:nowrap}
+.connection.live{color:#385d4b}
+.connection.live svg{display:inline-block;width:14px;height:14px;vertical-align:text-bottom;margin-inline-end:4px}
+.workspace .empty strong{display:block;font-size:17px;margin-bottom:4px}
+.workspace .empty p{margin-bottom:16px}
+.auth-form .help,.form-error{margin:0;font-size:13px}
+.form-error{color:#9a3028;overflow-wrap:anywhere}
+.note-tag:hover{color:var(--accent);border-color:var(--accent)}
+.markdown a{color:var(--accent);text-decoration:underline;text-underline-offset:.18em}
+.markdown :is(h4,h5,h6){font-size:1em}
+.note-prose :is(h4,h5,h6){line-height:inherit;margin:0}
+.markdown table{border-collapse:collapse;width:auto;max-width:100%;overflow-wrap:anywhere}
+.markdown :is(th,td){padding:0 .5em;border:1px solid var(--line);line-height:inherit}
+.note-prose table,.note-prose :is(th,td){border:0}
+.note-prose :is(th,td){box-shadow:inset 0 -1px var(--line)}
+.modal .tabs button[aria-pressed=true]{border-color:var(--line);background:var(--soft);font-weight:700}
+.modal .actions{flex-wrap:wrap}
+@media(max-width:700px){.connection{display:none}.account .session-label{display:inline}.brand small{white-space:nowrap}}
+.guest-actions{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.guest-actions + .form-error{margin-top:12px}
+.modal-head h2{overflow-wrap:anywhere;min-width:0}
+.modal-foot .help{color:var(--muted);font-size:12px}

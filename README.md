@@ -1,5 +1,7 @@
 # Note Full Stack
 
+当前前端采用方案十「棱镜便签」。列表每行一条笔记，直接呈现 Markdown 正文，超过 10 个排版行时在卡片内滚动。标题、标签、星标与正文保存在 MySQL。
+
 一个 Git 仓库中包含 Vue 3 笔记前端和 Koa / MySQL API。前端统一请求同源 `/api`：开发时由 Vite 转发，生产时由 Koa 同时提供 API 和前端静态文件。
 
 ## 本地运行
@@ -10,6 +12,8 @@
 mysql -h 127.0.0.1 -u YOUR_DB_ADMIN -p notes < backend/sql/schema.sql
 ```
 
+已有旧版数据库不要重新导入 `schema.sql`。先完整备份，再由管理员评估并单独执行 `backend/sql/migrations/001-prism-notes.sql` 一次。该迁移调整字段结构，不执行笔记数据的更新或删除语句。应用启动不会自动迁移。
+
 运行时数据库账号只需对 `notes` 库有 `SELECT`、`INSERT`、`UPDATE` 权限。
 
 ```sh
@@ -19,7 +23,7 @@ npm ci
 npm run dev
 ```
 
-打开终端显示的 Vite 地址（默认 `http://localhost:5173`）。API 默认监听 `127.0.0.1:3003`，`GET /api/health` 可检查进程是否在线。如修改 API 端口，复制 `frontend/.env.example` 为 `frontend/.env` 并更新 `API_PROXY_TARGET`。
+打开终端显示的 Vite 地址（默认 `http://localhost:5173`）。API 默认监听 `127.0.0.1:3003`，`GET /api/health` 会检查数据库连接及方案十所需字段。如修改 API 端口，复制 `frontend/.env.example` 为 `frontend/.env` 并更新 `API_PROXY_TARGET`。
 
 ## 构建与运行
 
@@ -29,6 +33,10 @@ npm start
 ```
 
 访问 `http://127.0.0.1:3003`。对外部署时建议由反向代理提供 HTTPS；不要公开暴露开发模式。微信支付不影响笔记功能，未配置 `WXPAY_*` 时支付接口默认关闭。
+
+## 本地验收模式
+
+仅对隔离测试库使用。以 `VITE_PRISM_PREVIEW=1` 构建前端，将应用监听在 `127.0.0.1:43820`，再运行 `node scripts/seed-prism.mjs`。打开 `http://127.0.0.1:43820/` 并选择「进入本地验收」。该入口使用真实 API 和隔离 MySQL，不应随生产构建启用。
 
 ## 验证
 
