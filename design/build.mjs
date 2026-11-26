@@ -49,9 +49,9 @@ for (const [i,t] of themes.entries()) {
           <header class="section-bar"><div><div class="section-kicker">${['Catalog','Explorer','Timeline','Pinboard','Dispatch','Stream','Library','Register','Contents','Collection'][i]} / 笔记本</div><h2 id="section-title">全部笔记</h2></div>
           <div class="view-actions"><span class="count" id="visible-count" aria-live="polite"></span><label><span class="sr-only">排序</span><select id="sort"><option value="recent">最近更新</option><option value="old">较早优先</option><option value="title">按标题</option></select></label></div></header>
           <p id="filter-note" class="filter-note" hidden></p>
-          <div class="body-grid"><div><div class="row-labels" id="row-labels" hidden aria-hidden="true"><span>编号 / 日期</span><span>标题</span><span>正文摘录</span><span>标签</span></div><div id="notes" class="note-list"></div>
-          <div class="empty" id="empty" hidden><strong id="empty-title"></strong><p id="empty-hint"></p><button type="button" id="empty-reset" class="btn">清除筛选</button><button type="button" id="empty-new" class="btn primary">新建笔记</button></div></div>
-          <aside class="pane" id="pane" aria-labelledby="pane-title" hidden><header class="pane-head"><div><div class="note-overline" id="pane-meta"></div><h3 id="pane-title"></h3></div><div class="actions">${btn('pane-edit','编辑笔记','edit')}${btn('pane-delete','删除笔记','trash')}</div></header><div class="markdown" id="pane-body"></div></aside></div>
+          <p class="reading-rule">每行一条笔记 <span aria-hidden="true">/</span> 超过 10 行时在正文内滚动</p>
+          <div id="notes" class="note-list"></div>
+          <div class="empty" id="empty" hidden><strong id="empty-title"></strong><p id="empty-hint"></p><button type="button" id="empty-reset" class="btn">清除筛选</button><button type="button" id="empty-new" class="btn primary">新建笔记</button></div>
         </section>
         <footer class="footline"><span>GONGSIKAI NOTE / ${t.en}</span><span>演示数据 · 仅保存在本机浏览器</span></footer>
       </div>
@@ -66,9 +66,9 @@ for (const [i,t] of themes.entries()) {
   write(`./concepts/${num(i)}-${t.id}.html`,doc(`${t.name} · 龚思凯笔记`,` data-theme="${t.id}" data-layout="${t.layout}"${t.dark?' data-dark':''} style="${vars(t)}"`,css,markup,script));
 }
 const gallery = `<header class="top"><a class="identity" href="index.html"><span>N.</span><div>龚思凯笔记<small>INTERFACE STUDIES</small></div></a><span class="edition">NOTE DESIGN STUDIES / 01–10</span></header>
-<main><section class="intro"><div><div class="eyebrow"><span></span> UI CONCEPTS / 交互原型</div><h1>同一本笔记，<br>十种打开方式<span>。</span></h1><p>从纸页编辑部到深色开发工作台。打开任一方案，试着写、搜、改一条笔记，再比较哪种布局更适合你。</p></div><div class="index-mark" aria-hidden="true">10<small>INTERFACE<br>CONCEPTS</small></div></section>
-<section aria-labelledby="list-title"><div class="section"><h2 id="list-title">设计索引</h2><span>10 个独立方案 / 可离线打开</span></div><div class="cards">${themes.map((t,i)=>`<a class="card" href="concepts/${num(i)}-${t.id}.html" style="${vars(t)}" aria-label="打开 ${t.name}">
-<div class="thumb" data-look="${t.layout}" aria-hidden="true"><div class="mockbar"><b>${t.mark}</b><span></span><i></i><i></i></div><div class="mockgrid"><div class="mockrail"><i></i><i></i><i></i></div><div class="mockmain"><div class="mockhero"><div><small>${t.en.toUpperCase()} / ${num(i)}</small><strong>${t.tagline}</strong></div>${art(t)}</div><div class="mocknotes"><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div></div>
+<main><section class="intro"><div><div class="eyebrow"><span></span> UI CONCEPTS / 交互原型</div><h1>同一本笔记，<br>十种打开方式<span>。</span></h1><p>从纸页编辑部到深色开发工作台。十套方案都采用单列阅读流：每行一条笔记，正文直接展示；超过 10 行就在正文内滑动，无需打开详情。</p></div><div class="index-mark" aria-hidden="true">10<small>INTERFACE<br>CONCEPTS</small></div></section>
+<section aria-labelledby="list-title"><div class="section"><h2 id="list-title">设计索引</h2><span>10 个可交互方案 / 可离线打开</span></div><div class="cards">${themes.map((t,i)=>`<a class="card" href="concepts/${num(i)}-${t.id}.html" style="${vars(t)}" aria-label="打开 ${t.name}">
+<div class="thumb" data-look="${t.layout}" aria-hidden="true"><div class="mockbar"><b>${t.mark}</b><span></span><i></i><i></i></div><div class="mockgrid"><div class="mockrail"><i></i><i></i><i></i></div><div class="mockmain"><div class="mockhero"><div><small>${t.en.toUpperCase()} / ${num(i)}</small><strong>${t.tagline}</strong></div>${art(t)}</div><div class="mocknotes"><i></i><i></i><i></i></div></div></div></div>
 <div class="card-body"><div class="card-top"><span>${num(i)} / ${t.kind}</span>${icon('out')}</div><h3>${t.name}<small>${t.en}</small></h3><p>${t.description}</p></div></a>`).join('')}</div></section>
 </main><footer><span>GONGSIKAI NOTE / DESIGN STUDIES</span><span>本地演示 · 不连接生产数据库</span></footer>`;
 write('./index.html',doc('十种笔记界面 · 方案总览','',read('./src/gallery.css'),gallery));

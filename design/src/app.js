@@ -2,12 +2,11 @@
   const $ = (id) => document.getElementById(id);
   const all = (selector, root = document) => [...root.querySelectorAll(selector)];
   const theme = document.documentElement.dataset.theme;
-  const split = ['terminal', 'dune'].includes(theme);
   const key = `note-design/v1/${theme}`;
   const day = (n) => new Date(2026, 10, n, 12).toISOString();
   const defaults = [
-    ['n1','城市散步地图','我喜欢在周末绕路回家。把几处会让人慢下来的地方记下来。\n\n## 下一次出发\n- 河边的老书店\n- 梧桐路口的咖啡窗\n- 傍晚的北岸步道\n\n> 路线不必最短，记得抬头。',['生活','灵感'],25,true],
-    ['n2','写给下一个迭代','把产品首页从信息看板改成写作入口。第一步：减掉不必要的默认动作。\n\n## 待办\n- 试做两种编辑布局\n- 检查小屏幕上的搜索',['项目'],24,true],
+    ['n1','城市散步地图','我喜欢在周末绕路回家。把几处会让人慢下来的地方记下来。\n\n## 第一站 · 沿河向北\n- 老书店的窗台上有一排手写卡片。\n- 河堤东侧有一段被梧桐遮住的石阶。\n- 过桥前，从栏杆往回看一次。\n\n## 第二站 · 拐入小巷\n- 推开街角咖啡窗，点一杯热饮。\n- 找一张朝西的长椅，等光线变软。\n- 拍下修鞋铺的招牌，不必拍到行人。\n\n## 第三站 · 天黑之前\n沿北岸慢走，听一会儿自行车经过的铃声。\n回来时在街角买一束花，带给自己。\n\n> 路线不必最短，记得抬头。',['生活','灵感'],25,true],
+    ['n2','写给下一个迭代','## 上线前检查\n核对首页的入口。\n读一遍空状态。\n缩窄窗口再试试。\n用键盘走完流程。\n看看搜索的结果。\n新建一条长笔记。\n滚到正文的末尾。\n记下一个待改项。\n给下次留个计划。',['项目'],24,true],
     ['n3','我的 Markdown 小抄','一篇能读也能编辑的笔记。这里可以写 **粗体**、*斜体* 和 `行内代码`。\n\n```js\nconst thought = "记录是思考的开始";\n```\n\n> 先写出来，再慢慢整理。',['学习','项目'],23,false],
     ['n4','十一月阅读清单','《长日将尽》、《江城》和一本还未读完的诗集。\n\n- 每天睡前读十五分钟\n- 留一页记下喜欢的句子',['阅读'],22,false],
     ['n5','一次十分钟复盘','有什么值得保留？有什么本周可以停止做？\n\n**保留**：晨间先写一条想法。\n**停止**：给每个小任务都开一个新清单。',['项目','生活'],20,false],
@@ -16,7 +15,7 @@
   const valid = (n) => n && typeof n.id === 'string' && typeof n.title === 'string' && typeof n.body === 'string' && typeof n.date === 'string' && Number.isFinite(Date.parse(n.date)) && Array.isArray(n.tags) && n.tags.every(t => typeof t === 'string');
   let data = {notes:defaults, name:''};
   try { const saved = JSON.parse(localStorage.getItem(key)); if (saved && Array.isArray(saved.notes) && saved.notes.every(valid)) data = {notes:saved.notes, name:typeof saved.name === 'string' ? saved.name : ''}; } catch {}
-  let view = 'all', tag = '', search = '', sort = 'recent', selected = '', editing = '', viewing = '', toastTimer, mode = 'edit';
+  let view = 'all', tag = '', search = '', sort = 'recent', editing = '', viewing = '', toastTimer, mode = 'edit';
   const esc = (text) => String(text).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const find = (id) => data.notes.find(n => n.id === id);
   const persist = () => { try { localStorage.setItem(key, JSON.stringify(data)); return true; } catch { return false; } };
@@ -52,10 +51,29 @@
     const q = search.trim().toLocaleLowerCase();
     return data.notes.filter(n => (view !== 'star' || n.star) && (!tag || n.tags.includes(tag)) && (!q || [n.title,n.body,...n.tags].some(s=>s.toLocaleLowerCase().includes(q)))).sort((a,b)=>sort==='title' ? a.title.localeCompare(b.title,'zh-CN') : sort==='old' ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date));
   }
+  const isOverflowing = (body) => body.scrollHeight > body.clientHeight;
+  function setScrollState(body, overflow) {
+    const note = body.closest('.note');
+    const hint = note.querySelector('.scroll-hint');
+    hint.hidden = !overflow;
+    if (overflow) {
+      body.tabIndex = 0;
+      body.setAttribute('role', 'region');
+      body.setAttribute('aria-labelledby', note.getAttribute('aria-labelledby'));
+      body.setAttribute('aria-describedby', hint.id);
+    } else {
+      for (const attr of ['tabindex', 'role', 'aria-labelledby', 'aria-describedby']) body.removeAttribute(attr);
+    }
+  }
+  // The content may resize without the ten-line viewport changing size (e.g. wrapping).
+  const bodyObserver = new ResizeObserver(entries => {
+    const bodies = [...new Set(entries.map(({target}) => target.closest('.note-body')))];
+    const measured = bodies.map(body => [body, isOverflowing(body)]);
+    for (const [body, overflow] of measured) setScrollState(body, overflow);
+  });
   function render(focusId = '', focusAction = 'open') {
     if (!data.notes.some(n => n.tags.includes(tag))) tag = '';
     const list = subset();
-    if (!list.some(n => n.id === selected)) selected = list[0]?.id || '';
     const tags = [...new Set(data.notes.flatMap(n=>n.tags))];
     const starCount = data.notes.filter(n=>n.star).length;
     $('all-count').textContent = $('metric-all').textContent = data.notes.length;
@@ -69,21 +87,28 @@
     $('visible-count').textContent = `${list.length} 条`;
     $('filter-note').hidden = !search.trim();
     $('filter-note').textContent = `搜索：${search.trim()}`;
-    $('row-labels').hidden = theme !== 'ledger' || !list.length;
     $('empty').hidden = !!list.length;
     $('empty-title').textContent = search.trim() || tag ? '没有匹配的笔记' : view === 'star' ? '暂无星标笔记' : '笔记本还是空的';
     $('empty-hint').textContent = search.trim() || tag ? '试试其他关键词，或清除当前筛选。' : view === 'star' ? '在笔记右侧点击星标，即可在这里找到它。' : '从一句话开始，记下你的第一个想法。';
     $('empty-reset').hidden = !(search.trim() || tag || view === 'star');
     $('empty-new').hidden = !$('empty-reset').hidden;
-    $('notes').innerHTML = list.map((n,i)=>`<article class="note"${split && selected===n.id?' data-selected':''}>
-      <button type="button" class="note-open" data-open="${esc(n.id)}"${split && selected===n.id?' aria-current="true"':''}>
-        <span class="note-overline"><span class="note-num">${String(i+1).padStart(2,'0')}</span><time class="note-time" datetime="${esc(n.date)}">${dateText(n)}</time></span>
-        <span class="note-title">${esc(n.title)}</span><span class="note-excerpt">${esc(n.body.trim().replace(/^[#>*`\s]+/,'').split('\n')[0] || '暂无正文')}</span>
-        <span class="note-tags">${n.tags.map(t=>`<span class="note-tag">${esc(t)}</span>`).join('')}</span>
-      </button><button type="button" class="note-star" data-star="${esc(n.id)}" aria-label="星标：${esc(n.title)}" aria-pressed="${!!n.star}">${svg('star')}</button></article>`).join('');
-    const current = find(selected);
-    $('pane').hidden = !split || !current;
-    if (split && current) readMarkup(current,'pane');
+    const positions = new Map(all('.note-body', $('notes'))
+      .filter(body => body.scrollTop > 0).map(body => [body.closest('.note').dataset.note, body.scrollTop]));
+    bodyObserver.disconnect();
+    $('notes').innerHTML = list.map((n,i)=>`<article class="note" data-note="${esc(n.id)}" aria-labelledby="note-title-${i}">
+      <div class="note-meta"><span class="note-num" aria-hidden="true">${String(i+1).padStart(2,'0')}</span><time class="note-time" datetime="${esc(n.date)}">${dateText(n)}</time></div>
+      <header class="note-head"><h3 class="note-title" id="note-title-${i}"><button type="button" class="note-open" data-open="${esc(n.id)}" aria-label="打开笔记：${esc(n.title)}">${esc(n.title)}</button></h3><button type="button" class="note-star" data-star="${esc(n.id)}" aria-label="星标：${esc(n.title)}" aria-pressed="${!!n.star}">${svg('star')}</button></header>
+      <div class="note-body"><div class="note-prose markdown">${markdown(n.body)}</div></div>
+      <footer class="note-foot"><div class="note-tags">${n.tags.map(t=>`<span class="note-tag">${esc(t)}</span>`).join('')}</div><span class="scroll-hint" id="note-hint-${i}" hidden><span aria-hidden="true">↕</span> 正文可滚动</span></footer>
+    </article>`).join('');
+    const bodies = all('.note-body', $('notes'));
+    const measured = bodies.map(body => [body, isOverflowing(body)]);
+    for (const [body, overflow] of measured) {
+      setScrollState(body, overflow);
+      body.scrollTop = positions.get(body.closest('.note').dataset.note) || 0;
+      bodyObserver.observe(body);
+      bodyObserver.observe(body.firstElementChild);
+    }
     if (focusId) all(`[data-${focusAction}]`, $('notes')).find(b=>b.dataset[focusAction]===focusId)?.focus();
   }
   const clear = (v = 'all') => { view=v; tag=''; search=''; $('search').value=''; render(); };
@@ -103,8 +128,7 @@
   }
   function open(id) {
     const note = find(id); if (!note) return;
-    selected = viewing = id;
-    if (split && !matchMedia('(max-width: 700px)').matches) { render(id); return; }
+    viewing = id;
     readMarkup(note,'reader'); $('reader').showModal();
   }
   $('notes').addEventListener('click', (e)=>{
@@ -128,13 +152,12 @@
     const tags=[...new Set($('note-tags').value.split(/[,，、]+/).map(t=>t.trim().slice(0,18)).filter(Boolean))].slice(0,8);
     const original=find(editing); const n={id:original?.id || (globalThis.crypto?.randomUUID?.() || `note-${Date.now()}-${Math.random().toString(36).slice(2)}`),title,body,tags,date:new Date().toISOString(),star:!!original?.star};
     if (original) data.notes=data.notes.map(item=>item.id===n.id?n:item); else data.notes.unshift(n);
-    selected=n.id; sort='recent'; $('sort').value=sort; close($('composer')); view='all'; tag=''; search=''; $('search').value=''; render(n.id); saveNotice('笔记已保存');
+    sort='recent'; $('sort').value=sort; close($('composer')); view='all'; tag=''; search=''; $('search').value=''; render(n.id); saveNotice('笔记已保存');
   });
-  $('pane-edit').addEventListener('click',()=>{ const n=find(selected); if(n)compose(n); });
   $('reader-edit').addEventListener('click',()=>{const n=find(viewing); if(n)compose(n);});
   let deleting='';
   function askDelete(id) { const n=find(id); if(!n)return; deleting=id; $('delete-title').textContent=n.title; if ($('reader').open) close($('reader')); $('delete').showModal(); }
-  $('pane-delete').addEventListener('click',()=>askDelete(selected)); $('reader-delete').addEventListener('click',()=>askDelete(viewing));
+  $('reader-delete').addEventListener('click',()=>askDelete(viewing));
   $('delete-form').addEventListener('submit',e=>{e.preventDefault(); data.notes=data.notes.filter(n=>n.id!==deleting); close($('delete')); clear(view); saveNotice('笔记已删除');});
   $('account-button').addEventListener('click',()=>{ $('display-name').value=data.name; $('sign-out').hidden=!data.name; $('account').showModal(); });
   $('profile-form').addEventListener('submit',e=>{e.preventDefault(); const name=$('display-name').value.trim(); if(!name){$('display-name').focus();return;} data.name=name; close($('account')); render(); saveNotice('已切换为演示身份');});
