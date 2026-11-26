@@ -8,5 +8,5 @@ export const themes = [
   {id:'orbit', name:'轨道知识库', mark:'◎', en:'Orbit', kind:'暗色太空仪表盘', tagline:'让灵感进入轨道。', description:'深靛导航、观星图和亮紫状态标记。统计汇总放在顶部，下面是单列资料卷。', layout:'dashboard', colors:['#101020','#1a1930','#f1ecff','#c5b0ff','#363251','#30254b'], date:'ORBIT / 私人知识舱', motif:'orbit', dark:true},
   {id:'ledger', name:'极简账簿', mark:'≡', en:'Ledger', kind:'单色阅读账簿', tagline:'所有笔记，一目了然。', description:'黑白分隔线与对齐的编号。每则记录从标题到正文都保留在同一行。', layout:'table', colors:['#f4f4f2','#ffffff','#242424','#363636','#d4d4d0','#ebebe8'], date:'INDEX / 目录工作区', motif:'ledger'},
   {id:'dune', name:'静室墨笺', mark:'一', en:'Dune', kind:'东方留白', tagline:'给思绪一处留白。', description:'淡砂、墨色和细线。每页手札自成一行，正文留白不依赖额外阅读栏。', layout:'reading', colors:['#f5f0e7','#fbf8f1','#31352e','#5f674f','#dfd7c7','#eae5d7'], date:'手札 · 第一册', motif:'dune'},
-  {id:'prism', name:'棱镜便签', mark:'◈', en:'Prism', kind:'玻璃质感', tagline:'替灵感打开一扇窗。', description:'柔和蓝紫渐层与半透明长卡。层叠的质感保留，正文不再分栏。', layout:'glass', colors:['#eae8fa','#fbfaff','#272041','#553c99','#d8cfee','#ece4fa'], date:'COLLECTION / 个人笔记', motif:'prism'},
+  {id:'prism', name:'龚思凯笔记', mark:'◈', en:'Prism', kind:'玻璃质感', tagline:'替灵感打开一扇窗。', description:'柔和蓝紫渐层与半透明长卡。层叠的质感保留，正文不再分栏。', layout:'glass', colors:['#eae8fa','#fbfaff','#272041','#553c99','#d8cfee','#ece4fa'], date:'COLLECTION / 个人笔记', motif:'prism'},
 ];

@@ -129,7 +129,7 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); clearTimeou
 <template>
   <div class="shell">
     <aside class="rail" aria-label="工作区导航">
-      <a href="/" class="brand app-brand" @click.prevent="resetFilters"><span class="brand-mark" aria-hidden="true">◈</span><span><strong>棱镜便签</strong><small>PRISM / NOTES</small></span></a>
+      <a href="/" class="brand app-brand" @click.prevent="resetFilters"><span class="brand-mark" aria-hidden="true">◈</span><span><strong>龚思凯笔记</strong><small>GONGSIKAI / NOTES</small></span></a>
       <section class="rail-nav"><nav class="nav-stack" aria-label="笔记筛选">
         <button type="button" class="nav" :aria-current="!selectedTag && !starsOnly" @click="resetFilters"><PrismIcon name="stack" />全部笔记<small>{{ notes.length }}</small></button>
         <button type="button" class="nav" :aria-current="starsOnly" @click="resetFilters(); starsOnly = true"><PrismIcon name="star" />星标<small>{{ starCount }}</small></button>
@@ -154,12 +154,14 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); clearTimeou
           <div v-else-if="!shown.length" class="empty"><strong>{{ query || selectedTag ? '没有匹配的笔记' : starsOnly ? '暂无星标笔记' : '笔记本还是空的' }}</strong><p>{{ query || selectedTag || starsOnly ? '试试其他关键词，或清除当前筛选。' : '从一句话开始，记下你的第一个想法。' }}</p><button v-if="query || selectedTag || starsOnly" type="button" class="btn" @click="resetFilters">清除筛选</button><button v-else type="button" class="btn primary" @click="compose()">新建笔记</button></div>
           <div v-else id="notes" class="note-list"><NoteCard v-for="(note, index) in shown" :key="note.uuid" :note="note" :index="index" :busy="Boolean(starPending)" @open="openNote(note.uuid)" @star="toggleStar(note)" @tag="starsOnly = false; selectedTag = $event" /></div>
         </section>
-        <footer class="footline"><span>GONGSIKAI NOTE / PRISM</span><span>私人笔记工作区</span></footer>
+        <footer class="footline site-footer">
+          <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">赣ICP备2024039799号-1</a>
+        </footer>
       </div>
     </main>
   </div>
   <dialog ref="auth" class="modal small" aria-labelledby="auth-title" @cancel="pending && $event.preventDefault()">
-    <header class="modal-head"><h2 id="auth-title">{{ mode === 'account' ? '当前账户' : mode === 'login' ? '登录棱镜便签' : '注册账户' }}</h2><button type="button" class="icon-btn" aria-label="关闭" :disabled="pending" @click="auth?.close()"><PrismIcon name="close" /></button></header>
+    <header class="modal-head"><h2 id="auth-title">{{ mode === 'account' ? '当前账户' : mode === 'login' ? '登录龚思凯笔记' : '注册账户' }}</h2><button type="button" class="icon-btn" aria-label="关闭" :disabled="pending" @click="auth?.close()"><PrismIcon name="close" /></button></header>
     <template v-if="mode === 'account'"><div class="modal-body">{{ name || '当前登录账户' }}</div><footer class="modal-foot"><button type="button" class="btn" @click="logout()">退出登录</button></footer></template>
     <form v-else class="auth-form" @submit.prevent="authenticate()"><div class="modal-body form-fields">
       <label class="field">用户名<input v-model="user" name="username" autocomplete="username" maxlength="32" required></label>

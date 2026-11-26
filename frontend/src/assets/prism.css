@@ -22,3 +22,7 @@
 .guest-actions + .form-error{margin-top:12px}
 .modal-head h2{overflow-wrap:anywhere;min-width:0}
 .modal-foot .help{color:var(--muted);font-size:12px}
+
+.site-footer{justify-content:center;text-align:center;letter-spacing:normal}
+.site-footer a{color:var(--accent);text-decoration:underline;text-underline-offset:.2em}
+.site-footer a:hover{text-decoration-thickness:2px}

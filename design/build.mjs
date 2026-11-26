@@ -63,7 +63,7 @@ for (const [i,t] of themes.entries()) {
   <dialog class="modal small" id="account" aria-labelledby="account-title"><form id="profile-form"><header class="modal-head"><h2 id="account-title">演示账户</h2>${close('account')}</header><div class="modal-body form-fields"><p class="help">只修改本地显示名称，不会创建账号，也不需要输入密码。</p><label class="field">显示名称<input id="display-name" maxlength="20" required autocomplete="off" placeholder="例如：小记"></label></div><footer class="modal-foot"><button type="button" id="sign-out" class="btn" hidden>恢复访客</button><button type="submit" class="btn primary">保存名称</button></footer></form></dialog>
   <div id="status" class="status" role="status" aria-live="polite" hidden></div>
   <template id="icon-star">${icon('star')}</template>`;
-  write(`./concepts/${num(i)}-${t.id}.html`,doc(`${t.name} · 龚思凯笔记`,` data-theme="${t.id}" data-layout="${t.layout}"${t.dark?' data-dark':''} style="${vars(t)}"`,css,markup,script));
+  write(`./concepts/${num(i)}-${t.id}.html`,doc(t.id === 'prism' ? '龚思凯笔记（个人网络）' : `${t.name} · 龚思凯笔记`,` data-theme="${t.id}" data-layout="${t.layout}"${t.dark?' data-dark':''} style="${vars(t)}"`,css,markup,script));
 }
 const gallery = `<header class="top"><a class="identity" href="index.html"><span>N.</span><div>龚思凯笔记<small>INTERFACE STUDIES</small></div></a><span class="edition">NOTE DESIGN STUDIES / 01–10</span></header>
 <main><section class="intro"><div><div class="eyebrow"><span></span> UI CONCEPTS / 交互原型</div><h1>同一本笔记，<br>十种打开方式<span>。</span></h1><p>从纸页编辑部到深色开发工作台。十套方案都采用单列阅读流：每行一条笔记，正文直接展示；超过 10 行就在正文内滑动，无需打开详情。</p></div><div class="index-mark" aria-hidden="true">10<small>INTERFACE<br>CONCEPTS</small></div></section>
